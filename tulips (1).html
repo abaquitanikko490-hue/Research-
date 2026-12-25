@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="tl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Animated na Tulips</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            color: #e2e8f0;
+            font-family: sans-serif;
+            overflow: hidden;
+        }
+        canvas {
+            display: block;
+        }
+        p {
+            position: absolute;
+            bottom: 20px;
+            opacity: 0.7;
+            font-size: 14px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="tulipCanvas"></canvas>
+    <p>I-click ang screen para panoorin ulit ang pagtubo at pagbuka ng tulips.</p>
+
+    <script>
+        const canvas = document.getElementById('tulipCanvas');
+        const ctx = canvas.getContext('2d');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let growth = 0;
+
+        // Data para sa 3 tulips (posisyon, tangkad, at kulay)
+        const tulips = [
+            { offsetX: -110, height: 220, tilt: -0.18, colorDark: '#be123c', colorMid: '#f43f5e', colorLight: '#fda4af' }, // Pink/Red
+            { offsetX: 0,    height: 270, tilt: 0,     colorDark: '#b91c1c', colorMid: '#ef4444', colorLight: '#fca5a5' }, // Classic Red
+            { offsetX: 110,  height: 230, tilt: 0.18,  colorDark: '#b45309', colorMid: '#f59e0b', colorLight: '#fde68a' }  // Yellow/Gold
+        ];
+
+        function drawLeaf(x, y, side, height, progress) {
+            ctx.save();
+            ctx.translate(x, y);
+            const h = height * progress;
+            const w = 32 * progress;
+
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(
+                side * w * 1.5, -h * 0.4,
+                side * w * 1.2, -h * 0.85,
+                side * w * 0.4, -h
+            );
+            ctx.bezierCurveTo(
+                side * w * 0.1, -h * 0.6,
+                -side * w * 0.2, -h * 0.3,
+                0, 0
+            );
+
+            const leafGrad = ctx.createLinearGradient(0, 0, side * w, -h);
+            leafGrad.addColorStop(0, '#14532d');
+            leafGrad.addColorStop(1, '#22c55e');
+            ctx.fillStyle = leafGrad;
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawTulipHead(x, y, tilt, colors, progress) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(tilt);
+
+            // Laki ng ulo ng tulip base sa progress
+            const scale = Math.max(0.01, (progress - 0.2) / 0.8);
+            const clampedScale = Math.min(1, scale);
+            ctx.scale(clampedScale, clampedScale);
+
+            const w = 48;
+            const h = 95;
+            // Konting pagbuka habang lumalaki
+            const bloom = clampedScale * 0.18;
+
+            // 1. Gitnang talulot (likod)
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-w * 0.8, -h * 0.2, -w * 0.6, -h * 0.9, 0, -h * 1.05);
+            ctx.bezierCurveTo(w * 0.6, -h * 0.9, w * 0.8, -h * 0.2, 0, 0);
+            const midGrad = ctx.createLinearGradient(0, 0, 0, -h);
+            midGrad.addColorStop(0, colors.colorDark);
+            midGrad.addColorStop(0.6, colors.colorMid);
+            midGrad.addColorStop(1, colors.colorLight);
+            ctx.fillStyle = midGrad;
+            ctx.fill();
+
+            // 2. Kaliwang talulot
+            ctx.save();
+            ctx.rotate(-bloom);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(-w * 1.1, -h * 0.15, -w * 0.95, -h * 0.75, -w * 0.35, -h * 0.98);
+            ctx.bezierCurveTo(-w * 0.1, -h * 0.6, 0, -h * 0.25, 0, 0);
+            const leftGrad = ctx.createLinearGradient(-w, 0, 0, -h);
+            leftGrad.addColorStop(0, colors.colorDark);
+            leftGrad.addColorStop(1, colors.colorMid);
+            ctx.fillStyle = leftGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            // 3. Kanang talulot
+            ctx.save();
+            ctx.rotate(bloom);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.bezierCurveTo(w * 1.1, -h * 0.15, w * 0.95, -h * 0.75, w * 0.35, -h * 0.98);
+            ctx.bezierCurveTo(w * 0.1, -h * 0.6, 0, -h * 0.25, 0, 0);
+            const rightGrad = ctx.createLinearGradient(w, 0, 0, -h);
+            rightGrad.addColorStop(0, colors.colorDark);
+            rightGrad.addColorStop(1, colors.colorMid);
+            ctx.fillStyle = rightGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (growth < 1) {
+                growth += 0.008;
+            }
+
+            const baseX = canvas.width / 2;
+            const baseY = canvas.height * 0.78;
+
+            tulips.forEach((t) => {
+                const topX = baseX + t.offsetX * growth;
+                const topY = baseY - t.height * growth;
+
+                // Tangkay (Stem)
+                ctx.beginPath();
+                ctx.moveTo(baseX + t.offsetX * 0.15, baseY);
+                ctx.quadraticCurveTo(
+                    baseX + t.offsetX * 0.5,
+                    baseY - t.height * 0.5 * growth,
+                    topX,
+                    topY
+                );
+                ctx.strokeStyle = '#16a34a';
+                ctx.lineWidth = 7;
+                ctx.lineCap = 'round';
+                ctx.stroke();
+
+                // Mga dahon sa baba ng bawat tangkay
+                drawLeaf(baseX + t.offsetX * 0.18, baseY, t.offsetX <= 0 ? -1 : 1, t.height * 0.65, growth);
+                if (t.offsetX === 0) {
+                    drawLeaf(baseX, baseY, -1, t.height * 0.55, growth);
+                }
+
+                // Ulo ng tulip
+                if (growth > 0.2) {
+                    drawTulipHead(topX, topY, t.tilt, t, growth);
+                }
+            });
+
+            requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('click', () => {
+            growth = 0;
+        });
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        animate();
+    </script>
+</body>
+</html>
